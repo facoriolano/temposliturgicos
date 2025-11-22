@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quiz dos TL</title>
+    <!-- Script para leitor QR Code (removido, mas o html5-qrcode era um placeholder) -->
+    <style>
+        /* Variáveis CSS para um tema escuro/luxuoso */
+        :root {
+            --bg-dark: #0f172a; /* Azul marinho escuro */
+            --bg-light: #1e293b; /* Azul mais claro */
+            --gold: #fde047; /* Amarelo ouro */
+            --gold-dark: #b45309; /* Marrom escuro */
+            --silver: #94a3b8; /* Cinza prateado */
+            --blue-btn: #374151; /* Cinza azulado para botão */
+            --blue-btn-hover: #4b5563;
+            --green-correct: #10b981; /* Esmeralda verde */
+            --red-wrong: #ef4444; /* Vermelho vibrante */
+            --text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%);
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            /* Garante que o fundo cubra a tela cheia no mobile */
+            position: fixed; 
+            top: 0; left: 0; right: 0; bottom: 0;
+        }
+
+        /* --- TELAS --- */
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            padding: 15px;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%);
+            z-index: 10;
+        }
+        .screen.active {
+            display: flex;
+            opacity: 1;
+            z-index: 100;
+        }
+        h1, h2 {
+            text-transform: uppercase;
+            text-align: center;
+            text-shadow: var(--text-shadow);
+            margin-bottom: 20px;
+        }
+        h1 {
+            background: linear-gradient(to bottom, var(--gold), var(--gold-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2.8rem;
+            font-weight: 900;
+            letter-spacing: 3px;
+        }
+        /* --- LOGIN --- */
+        .login-container {
+            width: 100%;
+            max-width: 400px;
+            background: rgba(0,0,0,0.7);
+            padding: 30px 20px;
+            border-radius: 20px;
+            border: 2px solid var(--gold);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 0 30px rgba(253, 224, 71, 0.2);
+        }
+        .btn-main {
+            background: linear-gradient(to bottom, var(--gold), var(--gold-dark));
+            color: #000;
+            font-weight: bold;
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+            text-transform: uppercase;
+            width: 100%;
+            margin-top: 15px;
+            transition: transform 0.1s, box-shadow 0.3s;
+        }
+        .btn-main:active {
+            transform: scale(0.98);
+        }
+        .btn-secondary {
+            background: #4b5563;
+            border: 1px solid var(--silver);
+            color: #fff;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 10px;
+            width: 100%;
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+        /* --- JOGO --- */
+        .game-header {
+            width: 100%;
+            display: grid;
+            /* Continua com 3 colunas: ACERTOS, ERROS e QUESTÃO */
+            grid-template-columns: 1fr 1fr 1fr; 
+            grid-template-rows: auto auto;
+            gap: 10px;
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.9);
+            position: fixed; 
+            top: 0;
+            left: 0;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+            z-index: 100;
+            border-bottom: 3px solid var(--gold-dark);
+        }
+        .header-name {
+            /* Continua abrangendo todas as colunas */
+            grid-column: 1 / -1;
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: var(--gold);
+            text-shadow: 0 2px 4px #000;
+            margin-bottom: 5px;
+            border-bottom: 1px solid rgba(255,215,0,0.3);
+            padding-bottom: 5px;
+        }
+        .header-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--silver);
+            text-transform: uppercase;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            line-height: 1.2;
+            margin-top: 5px;
+        }
+        .question-box {
+            /* Fundo inspirado em cores litúrgicas (Verde para Tempo Comum) */
+            background: linear-gradient(135deg, #16a34a 0%, #34d399 100%); 
+            width: 100%;
+            max-width: 700px;
+            min-height: 140px;
+            padding: 25px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #fff;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+            /* Ajusta o espaçamento para o header fixo */
+            margin-top: 150px; 
+            border: 3px solid #fff;
+            position: relative;
+        }
+        .options-container {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex-grow: 1;
+            justify-content: flex-start;
+            padding-bottom: 20px; /* Garante espaço inferior no mobile */
+            overflow-y: auto; /* Permite scroll nas opções se necessário */
+        }
+        .option-btn {
+            display: flex;
+            align-items: stretch;
+            background: linear-gradient(90deg, var(--blue-btn), var(--bg-dark));
+            border: 2px solid #6b7280;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+            overflow: hidden;
+            min-height: 55px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .option-btn:active {
+            transform: scale(0.98);
+        }
+        .option-number {
+            background: var(--gold);
+            color: #000;
+            font-weight: bold;
+            width: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            border-right: 2px solid #000;
+            border-radius: 8px 0 0 8px;
+        }
+        .option-text {
+            padding: 10px 20px;
+            flex-grow: 1;
+            text-align: left;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+        }
+        .correct {
+            background: var(--green-correct) !important;
+            border-color: #fff;
+        }
+        .wrong {
+            background: var(--red-wrong) !important;
+            border-color: #fff;
+        }
+        .blink {
+            animation: blinking 0.5s infinite;
+        }
+        @keyframes blinking {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        /* --- RESULTADO --- */
+        .final-score-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,0.05);
+            border: 4px solid var(--gold);
+            border-radius: 30px;
+            padding: 40px;
+            width: 90%;
+            max-width: 500px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.3);
+        }
+        .final-label {
+            font-size: 1.5rem;
+            color: var(--silver);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+        .final-value-big {
+            font-size: 8rem; 
+            font-weight: 900;
+            color: var(--gold);
+            line-height: 1;
+            text-shadow: 4px 4px 0 #000;
+        }
+        .final-details {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            color: #fff;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 20px;
+            border-radius: 20px;
+        }
+        .message-box {
+            background: #fff;
+            color: #000;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            display: none;
+            width: 100%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- TELA LOGIN - Simplificada para apenas o botão de Iniciar -->
+    <div id="screen-login" class="screen active">
+        <h1>Quiz dos Tempos Litúrgicos</h1>
+        <p style="text-align: center; max-width: 300px; color: var(--silver);">
+            Teste seus conhecimentos sobre o Ano Litúrgico da Igreja Católica!
+        </p>
+        <div class="login-container">
+            <!-- O botão inicia o jogo como GUEST -->
+            <button class="btn-main" id="btn-jogar" onclick="startGameAsGuest()">Entrar / Jogar</button>
+            <button class="btn-secondary" style="background: transparent; border-color: transparent; font-size: 0.8rem;" onclick="clearData()">Limpar Dados Locais (Opcional)</button>
+        </div>
+    </div>
+
+    <!-- TELA JOGO -->
+    <div id="screen-game" class="screen">
+        <div class="game-header">
+            <!-- ID/Nome removidos, exibindo apenas JOGADOR -->
+            <div class="header-name" id="player-display">JOGADOR</div>
+            
+            <!-- ACERTOS -->
+            <div class="header-stat">
+                <span class="stat-label">Acertos</span>
+                <span class="stat-value" id="score-display" style="color: var(--green-correct);">0</span>
+            </div>
+            <!-- ERROS (Limite de /3 removido no display, agora mostra apenas a contagem) -->
+            <div class="header-stat">
+                <span class="stat-label">Erros</span>
+                <span class="stat-value" id="strikes-display" style="color: var(--red-wrong);">0</span>
+            </div>
+            <!-- QUESTÃO (Alterado para 20) -->
+            <div class="header-stat">
+                <span class="stat-label">Questão</span>
+                <span class="stat-value" id="q-num-display" style="color: #fff;">1/20</span>
+            </div>
+        </div>
+        <div class="question-box">
+            <span id="question-text">Carregando...</span>
+        </div>
+        <div class="options-container" id="options-list"></div>
+    </div>
+
+    <!-- TELA RESULTADO -->
+    <div id="screen-result" class="screen">
+        <h2 style="color: var(--gold); font-size: 2rem;">FIM DE JOGO!</h2>
+        <div class="final-score-container">
+            <div class="final-label">Sua Pontuação</div>
+            <div class="final-value-big" id="end-score">0</div>
+            <div class="final-details">
+                <!-- ID/Nome removidos, exibindo apenas JOGADOR -->
+                <!-- Adicionado Acertos aqui -->
+                <span id="end-player-name">JOGADOR</span> | Acertos: <span id="end-acertos">0</span> | <span style="color: var(--red-wrong)">Erros: <span id="end-strikes">0</span></span>
+            </div>
+        </div>
+        <div id="end-msg" style="font-size: 1.2rem; margin-bottom: 20px; color: var(--silver);"></div>
+        <!-- O botão de novo jogo continua funcionando -->
+        <button class="btn-main" onclick="logout()">Sair / Novo Jogo</button>
+    </div>
+
+    <script>
+        // --- CONFIGURAÇÃO: 24 perguntas para sortear 20 ---
+        const baseQuestions = [
+            { q: "Qual é o primeiro Tempo Litúrgico do Ano?", options: ["Natal", "Páscoa", "Tempo Comum", "Advento"], correct: 3 },
+            { q: "Qual a cor litúrgica principal do Tempo Comum?", options: ["Roxo", "Branco", "Vermelho", "Verde"], correct: 3 },
+            { q: "Quantos domingos dura o Tempo do Advento?", options: ["Três", "Quatro", "Cinco", "Seis"], correct: 1 },
+            { q: "Qual evento central a Quaresma nos prepara para celebrar?", options: ["Natal", "Batismo", "Páscoa", "Pentecostes"], correct: 2 },
+            { q: "Qual cor litúrgica representa o Tempo do Natal e da Páscoa?", options: ["Roxo", "Verde", "Branco", "Vermelho"], correct: 2 },
+            { q: "Qual é a principal festa celebrada no final do Tempo do Natal?", options: ["Sexta-feira Santa", "Corpus Christi", "Batismo do Senhor", "Anunciação"], correct: 2 },
+            { q: "O que é o Tríduo Pascal?", options: ["3 dias antes da Quaresma", "3 dias após a Páscoa", "Quinta, Sexta e Sábado Santos", "Os 3 dias da Ascensão"], correct: 2 },
+            { q: "Qual cor litúrgica é usada no Domingo de Ramos e Sexta-feira Santa?", options: ["Branco", "Roxo", "Verde", "Vermelho"], correct: 3 },
+            { q: "Quantos dias duram os 50 dias do Tempo Pascal?", options: ["40 dias", "50 dias", "7 dias", "60 dias"], correct: 1 },
+            { q: "Qual festa encerra o Tempo Pascal?", options: ["Corpus Christi", "Pentecostes", "Ascensão do Senhor", "Santíssima Trindade"], correct: 1 },
+            { q: "Qual é o significado da cor roxa no Advento e na Quaresma?", options: ["Alegria", "Penitência e Espera", "Esperança", "Glória"], correct: 1 },
+            { q: "O Tempo Comum é dividido em quantas partes?", options: ["Uma", "Duas", "Três", "Quatro"], correct: 1 },
+            { q: "Qual a cor litúrgica usada nas festas dos Mártires e Pentecostes?", options: ["Roxo", "Branco", "Verde", "Vermelho"], correct: 3 },
+            { q: "Onde o Aleluia é retirado na liturgia durante a Quaresma?", options: ["Missas de Domingo", "Todas as Missas", "Somente na Sexta-feira Santa", "Apenas nas Missas Fúnebres"], correct: 1 },
+            { q: "O Natal é sempre celebrado em qual dia?", options: ["25 de Dezembro", "1º de Janeiro", "6 de Janeiro", "8 de Dezembro"], correct: 0 },
+            { q: "Qual o gesto característico da Quaresma, junto ao jejum e oração?", options: ["Festas", "Doações de bens", "Viagens", "Esmola (Caridade)"], correct: 3 },
+            { q: "Qual festa celebra a descida do Espírito Santo sobre os Apóstolos?", options: ["Ascensão", "Natal", "Pentecostes", "Epifania"], correct: 2 },
+            { q: "A cor rosa (rósea) é usada em quais domingos litúrgicos?", options: ["Domingo de Ramos e Páscoa", "Ascensão e Corpus Christi", "Gaudete (Advento) e Laetare (Quaresma)", "Santíssima Trindade e Cristo Rei"], correct: 2 },
+            { q: "O que a Igreja celebra no primeiro domingo após Pentecostes?", options: ["Ascensão do Senhor", "Santíssima Trindade", "Corpus Christi", "Cristo Rei"], correct: 1 },
+            { q: "O Tempo Comum é chamado assim porque...", options: ["É o mais curto do ano", "As vestes são simples", "Celebra o Mistério da Eucaristia", "Não se foca num Mistério de Cristo específico, mas no tempo ordinário."], correct: 3 },
+            { q: "A Ascensão do Senhor é celebrada quantos dias após a Páscoa?", options: ["40 dias", "50 dias", "3 dias", "7 dias"], correct: 0 },
+            { q: "Qual é a última solenidade do Tempo Comum (e do Ano Litúrgico)?", options: ["Assunção de Maria", "Santos Apóstolos Pedro e Paulo", "Todos os Santos", "Cristo Rei do Universo"], correct: 3 },
+            { q: "Qual é a cor litúrgica usada nas missas de Nossa Senhora, fora do Advento e Quaresma?", options: ["Branco", "Vermelho", "Branco ou Azul", "Verde"], correct: 2 },
+            { q: "Qual período litúrgico é o da 'vigilância' e da 'espera alegre'?", options: ["Quaresma", "Natal", "Advento", "Tempo Comum"], correct: 2 } 
+        ];
+
+        function generateBigPool() {
+            let bigPool = [];
+            // Cria um pool grande (50 vezes as questões base) e embaralha
+            for(let i=0; i<50; i++) {
+                bigPool = bigPool.concat([...baseQuestions].sort(() => Math.random() - 0.5));
+            }
+            return bigPool;
+        }
+
+        const TOTAL_QUESTIONS = 20;
+
+        // --- ESTADO ---
+        const GUEST_USER = { id: 'GUEST', name: 'JOGADOR' }; // Usuário padrão para o modo anônimo
+        let gameState = {
+            user: null,
+            questions: [],
+            currentIdx: 0,
+            score: 0,
+            strikes: 0,
+            isLocked: false
+        };
+
+        // --- FUNÇÕES DE UTILIDADE (DB removido, mantendo apenas clearData por compatibilidade) ---
+        const DB_KEY = 'liturgical_game_db_v2'; 
+        
+        function getDB() {
+            try { return localStorage.getItem(DB_KEY) ? JSON.parse(localStorage.getItem(DB_KEY)) : { users: {}, rankings: [] }; } 
+            catch (e) { return { users: {}, rankings: [] }; }
+        }
+
+        function clearData() {
+             // Opcional: Limpa dados locais se houver algo salvo
+             console.log("Tentativa de limpar dados locais...");
+             localStorage.removeItem(DB_KEY);
+             // Tenta recarregar, mas no Preview o logout() é mais confiável.
+             window.location.reload(); 
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        // --- INÍCIO DO JOGO (Substitui loginManual e processLogin) ---
+        function startGameAsGuest() {
+            // Inicializa o estado do jogo com usuário genérico
+            gameState.user = GUEST_USER;
+            gameState.questions = generateBigPool().slice(0, TOTAL_QUESTIONS); // Limita a 20 perguntas
+            gameState.currentIdx = 0;
+            gameState.score = 0;
+            gameState.strikes = 0;
+            gameState.isLocked = false;
+            
+            showScreen('screen-game');
+            renderGame();
+        }
+
+        // --- JOGO ---
+        function renderGame() {
+            // CORREÇÃO: Remove a checagem de strikes. O jogo só termina quando todas as 20 perguntas forem respondidas.
+            if(gameState.currentIdx >= TOTAL_QUESTIONS) { 
+                endGame();
+                return;
+            }
+
+            const qData = gameState.questions[gameState.currentIdx];
+            const nameDisplay = gameState.user.name.toUpperCase();
+            
+            // Atualiza o Header
+            document.getElementById('player-display').textContent = nameDisplay;
+            document.getElementById('score-display').textContent = gameState.score; 
+            document.getElementById('strikes-display').textContent = gameState.strikes; // Removido o "/3"
+            document.getElementById('q-num-display').textContent = `${gameState.currentIdx + 1}/${TOTAL_QUESTIONS}`;
+
+            // Atualiza a Pergunta
+            document.getElementById('question-text').textContent = qData.q;
+            
+            // Atualiza as Opções
+            const optContainer = document.getElementById('options-list');
+            optContainer.innerHTML = '';
+            
+            qData.options.forEach((opt, idx) => {
+                const btn = document.createElement('div');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<div class="option-number">${idx + 1}</div><div class="option-text">${opt}</div>`;
+                btn.onclick = () => handleAnswer(idx, btn);
+                optContainer.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedIdx, btnElement) {
+            if(gameState.isLocked) return;
+            gameState.isLocked = true;
+
+            const currentQ = gameState.questions[gameState.currentIdx];
+            const isCorrect = selectedIdx === currentQ.correct;
+
+            // Animação de clique
+            btnElement.classList.add('blink');
+            
+            setTimeout(() => {
+                btnElement.classList.remove('blink');
+
+                if(isCorrect) {
+                    btnElement.classList.add('correct');
+                    gameState.score++;
+                    document.getElementById('score-display').textContent = gameState.score; // Atualiza acertos imediatamente
+                } else {
+                    btnElement.classList.add('wrong');
+                    gameState.strikes++;
+                    document.getElementById('strikes-display').textContent = gameState.strikes; // Atualiza erros imediatamente
+
+                    // Revela a resposta correta
+                    const correctBtn = document.getElementById('options-list').children[currentQ.correct];
+                    if(correctBtn) correctBtn.classList.add('correct');
+                }
+
+                // Próxima pergunta ou fim do jogo
+                setTimeout(() => {
+                    gameState.currentIdx++;
+                    gameState.isLocked = false;
+                    renderGame();
+                }, 1500);
+
+            }, 1000);
+        }
+
+        function endGame() {
+            // Exibe Tela Resultado
+            const nameDisplay = gameState.user ? gameState.user.name.toUpperCase() : "JOGADOR";
+            document.getElementById('end-score').textContent = `${gameState.score}/${TOTAL_QUESTIONS}`;
+            document.getElementById('end-player-name').textContent = nameDisplay;
+            document.getElementById('end-acertos').textContent = gameState.score; 
+            document.getElementById('end-strikes').textContent = gameState.strikes;
+            
+            const msgEl = document.getElementById('end-msg');
+            
+            // Mensagens ajustadas para o fim das 20 perguntas
+            if (gameState.score === TOTAL_QUESTIONS) {
+                msgEl.textContent = "Resultado perfeito! Você acertou todas as 20 perguntas! Parabéns!";
+            } else if (gameState.score >= 15) {
+                msgEl.textContent = `Excelente! Você acertou ${gameState.score} de 20. Continue estudando!`;
+            } else if (gameState.score >= 10) {
+                 msgEl.textContent = `Muito bem! Você acertou ${gameState.score} de 20. Com mais um pouco de estudo, você chega lá!`;
+            } else {
+                 msgEl.textContent = `Parabéns por tentar! Você acertou ${gameState.score} de 20. Estude mais os Tempos Litúrgicos e tente novamente!`;
+            }
+
+            showScreen('screen-result');
+        }
+
+        function logout() {
+            // Redefine o estado para voltar ao início (funciona no Preview)
+            gameState.user = null;
+            gameState.questions = [];
+            gameState.currentIdx = 0;
+            gameState.score = 0;
+            gameState.strikes = 0;
+            gameState.isLocked = false;
+            
+            // Volta para a tela de login/início
+            showScreen('screen-login');
+        }
+        
+    </script>
+</body>
+</html>
